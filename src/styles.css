@@ -1,57 +1,79 @@
-body {
-    font-family: 'Cabin', Arial, sans-serif;
-    font-weight: 700;
-    margin: 0;
-    padding: 0;
-    background-color: var(--background-color-dark);
-    color: rgb(211, 211, 211);
-}
-
-audio {
-    margin: 0;
-    padding: 0;
-    font-size: 1px;
-}
-
 :root {
-    --background-color-light: #ffffff;
-    --background-color-dark: #121212;
-    --background-color-dark-soft: #24242475;
-    --background-color-oled: #000000;
+  --background: #121212;
+  --surface: #1a1a1a;
+  --surface-hover: #262626;
+  --border: #2e2e2e;
 
-    --text-color-light: #000000;
-    --text-color-dark: #ffffff;
-    --text-color-oled: #ffffff;
+  --text: #f2f2f2;
+  --text-muted: #a7a7a7;
 
-    --primary-color: #d6a366;
-    --secondary-color: #856238;
-    --secondary-color-rgb: 133, 98, 56; /* Conversion de #856238 en RGB */
+  --primary-color: #d6a366;
+  --secondary-color: #856238;
 
-    --checkbox-primary-opacity: 0.56;
-    --checkbox-secondary-opacity: 0.38;
-    --checkbox-tertiary-opacity: 0.09;
+  --radius: 8px;
+  --space: 1rem;
 
-    --margin: 10px;
+  color-scheme: dark;
 }
 
-/* Style global pour la barre */
-::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-}
-  
-/* Style du curseur */
-::-webkit-scrollbar-thumb {
-    background-color: var(--secondary-color);
-    border-radius: 6px;
+*,
+::before,
+::after {
+  box-sizing: border-box;
 }
 
-/* Style de la piste */
-::-webkit-scrollbar-track {
-    border-radius: 6px;
+body {
+  margin: 0;
+  background-color: var(--background);
+  color: var(--text);
+  font-family: 'Cabin', system-ui, 'Segoe UI', Roboto, Arial, sans-serif;
+  line-height: 1.35;
 }
 
-tr:hover {
-    background-color: var(--background-color-dark-soft);
-    border-radius: 5px;
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+button {
+  padding: 0.4rem 0.9rem;
+  border: 0;
+  border-radius: 2rem;
+  background-color: var(--primary-color);
+  color: var(--background);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--secondary-color) transparent;
+}
+
+/* Masqué à l'écran, mais accessible au clavier et aux lecteurs d'écran */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition: none !important;
+  }
 }

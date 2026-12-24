@@ -1,177 +1,239 @@
-.primeng-music-table {
-    margin-left: var(--margin);
-    flex: 1;
+.panel {
+  --gutter: 1.25rem;
+  --track-width: 18rem;
+  --playlist-width: 8rem;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 
-.primeng-music-table p-table {
-    flex: 1;
-    height: 100%; /* Prend toute la hauteur disponible */
+header {
+  padding: 1.25rem var(--gutter) 0.75rem;
 }
 
+h1 {
+  font-size: 1.5rem;
+}
 
-img {
-    border-radius: 4px;
-    object-fit: cover;
+.subtitle {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.table {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Au-delà de cette largeur minimale, le tableau défile horizontalement */
+.table ::ng-deep table {
+  width: 100%;
+  min-width: calc(var(--track-width) + var(--playlists) * var(--playlist-width));
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table ::ng-deep thead {
+  z-index: 2;
 }
 
 th {
-    font-size: 0.8rem;
-    height: 1rem;
+  height: 3rem;
+  border-bottom: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 
-/* Toutes les lignes de la table */
-.primeng-music-table ::ng-deep .p-datatable-tbody > tr > td {
-    height: 60px !important;
-    max-height: 60px !important;
-    padding: 0 10px !important; /* Padding horizontal uniforme */
-    box-sizing: border-box;
-    vertical-align: middle;
-    overflow: hidden;
+td {
+  padding: 0;
+  background-color: var(--surface);
 }
 
-/* Album Image */
-.td-albumImage {
-    /* Si l'image fait 40px + 10px de padding, width doit être au moins 50px */
-    width: 60px !important; 
-    min-width: 60px !important;
-    display: table-cell !important; /* Crucial : on ne met pas le TD en flex */
-    text-align: center;
+tr:hover td {
+  background-color: var(--surface-hover);
 }
 
-.td-albumImage img {
-    display: inline-block; /* On revient à un affichage classique */
-    vertical-align: middle;
-    height: 50px; /* Taille fixe pour garantir que ça rentre dans les 60px du TD */
-    width: 50px;
-    border-radius: 4px;
-    content-visibility: auto; /* Évite que la cellule ne change de taille quand l'image arrive */
-    background-color: #282828; /* Couleur de fond en attendant l'image */}
-
-/* Track name */
-.td-name {
-    min-width: 10rem;
-    width: 25%;
+/* Le titre reste visible pendant le défilement horizontal */
+.track-cell {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  padding: 0 0.75rem 0 var(--gutter);
+  text-align: left;
 }
 
-/* Artist name */
-.td-artist {
-    min-width: 10rem;
-    width: 25%;
+.playlist-cell {
+  width: var(--playlist-width);
+  padding: 0 0.25rem;
+  text-align: center;
 }
 
-/* Centrage vertical pour le nom et l'artiste */
-.td-name, .td-artist {
-    display: table-cell;
-    vertical-align: middle;
+.playlist-name,
+.name,
+.artist {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* Audio player */
-audio {
-    transform: scale(0.85);
+.loading {
+  font-weight: 400;
 }
 
-audio::-webkit-media-controls-play-button,
-audio::-webkit-media-controls-panel {
-  background-color: var(--primary-color);
-  color: var(--primary-color);
+.track {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
 }
 
-.td-audio {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+.infos {
+  min-width: 0;
 }
 
-.custom-audio-player {
-    font-size: 16px; /* Taille personnalisée du texte */
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
- 
-.custom-audio-player button {
-    font-size: 14px;
-    padding: 5px 10px;
+.name {
+  font-weight: 600;
 }
 
-/* From Uiverse.io by bociKond */
-/* Hide the default checkbox */
-.checkbox-container input {
-    position: absolute;
-    opacity: 0;
-    cursor: pointer;
-    height: 0;
-    width: 0;
-}
- 
-.checkbox-container {
-    display: flex;
-    position: relative;
-    cursor: pointer;
-    font-size: 1.4rem;
-    user-select: none;
-    justify-content: center;
+.artist {
+  color: var(--text-muted);
+  font-size: 0.875rem;
 }
 
-/* Create a custom checkbox */
+.placeholder {
+  width: 9rem;
+  height: 0.75rem;
+  border-radius: 4px;
+  background-color: var(--border);
+}
+
+/* Pochette et bouton de lecture */
+.cover {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 4px;
+  background-color: var(--border);
+  overflow: hidden;
+}
+
+.cover img {
+  display: block;
+  object-fit: cover;
+}
+
+.cover svg {
+  position: absolute;
+  inset: 0;
+  padding: 10px;
+  background-color: rgb(0 0 0 / 55%);
+  fill: #fff;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+tr:hover .cover svg,
+.cover:focus-visible svg {
+  opacity: 1;
+}
+
+.cover:hover svg {
+  fill: var(--primary-color);
+}
+
+/* Écran tactile : pas de survol, le bouton est toujours visible */
+@media (hover: none) {
+  .cover svg {
+    background-color: rgb(0 0 0 / 35%);
+    opacity: 1;
+  }
+}
+
+.checkbox {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 56px;
+  cursor: pointer;
+}
+
+.checkbox:has(:disabled) {
+  cursor: wait;
+  opacity: 0.4;
+}
+
 .checkmark {
-    --clr: var(--primary-color);
-    position: relative;
-    top: 0;
-    left: 0;
-    height: 1.3em;
-    width: 1.3em;
-    border-radius: 50%;
-    transition: 300ms;
-    border: 1px solid var(--secondary-color);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--secondary-color);
+  border-radius: 50%;
+  transition: 0.2s;
 }
 
-/* When the checkbox is checked, add a blue background */
-.checkbox-container input:checked ~ .checkmark {
-    background-color: var(--clr);
-    border-radius: .5rem;
-    animation: pulse 500ms ease-in-out;
+.checkbox:hover .checkmark {
+  border-color: var(--primary-color);
 }
 
-/* Create the checkmark/indicator (hidden when not checked) */
-.checkmark:after {
-    content: "";
-    position: absolute;
-    display: none;
+:checked + .checkmark {
+  border-color: var(--primary-color);
+  border-radius: var(--radius);
+  background-color: var(--primary-color);
 }
 
-/* Show the checkmark when checked */
-.checkbox-container input:checked ~ .checkmark:after {
-    display: block;
+:checked + .checkmark::after {
+  content: '';
+  width: 6px;
+  height: 11px;
+  margin-top: -3px;
+  border: solid var(--background);
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
 }
 
-/* Style the checkmark/indicator */
-.checkbox-container .checkmark:after {
-    left: 0.45em;
-    top: 0.25em;
-    width: 0.25em;
-    height: 0.5em;
-    border: solid #E0E0E2;
-    border-width: 0 0.15em 0.15em 0;
-    transform: rotate(45deg);
+:focus-visible + .checkmark {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
 }
 
-@keyframes pulse {
-    0% {
-        box-shadow: 0 0 0 rgba(var(--secondary-color-rgb), var(--checkbox-primary-opacity));
-        rotate: 20deg;
-    }
+.banner {
+  position: absolute;
+  inset: auto 1rem 1rem;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--primary-color);
+  border-radius: var(--radius);
+  background-color: var(--background);
+}
 
-    50% {
-        rotate: -20deg;
-    }
+@media (max-width: 800px) {
+  .panel {
+    --gutter: 0.75rem;
+    --track-width: 13rem;
+    --playlist-width: 5rem;
+  }
 
-    75% {
-        box-shadow: 0 0 0 8px rgba(var(--secondary-color-rgb), var(--checkbox-secondary-opacity));
-    }
+  header {
+    padding-block: 0.75rem 0.25rem;
+  }
 
-    100% {
-        box-shadow: 0 0 0 10px rgba(var(--secondary-color-rgb), var(--checkbox-tertiary-opacity));
-        rotate: 0;
-    }
+  h1 {
+    font-size: 1.2rem;
+  }
+
+  .track {
+    gap: 0.6rem;
+  }
 }

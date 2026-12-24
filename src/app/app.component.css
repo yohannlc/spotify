@@ -1,18 +1,27 @@
 .content {
-    display: flex;
-    width: 100vw;
-    height: 100vh;
-    overflow: hidden;
+  display: grid;
+  grid-template-columns: clamp(15rem, 22vw, 20rem) minmax(0, 1fr);
+  gap: var(--space);
+  height: 100vh;
+  height: 100dvh;
+  padding: var(--space);
 }
 
-app-primeng-playlist {
-  flex: 0 0 15%;
-  height: 100%;
-  overflow-y: scroll;
-}
-
+app-primeng-playlist,
 app-primeng-music {
-  flex: 1;
-  height: 100%;
-  display: flex;
+  min-width: 0;
+  min-height: 0;
+  border-radius: var(--radius);
+  background-color: var(--surface);
+  overflow: hidden;
+}
+
+/* Tablette en portrait et mobile : playlists en bandeau au-dessus des titres */
+@media (max-width: 800px) {
+  .content {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0.5rem;
+    padding: 0.5rem;
+  }
 }

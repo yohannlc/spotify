@@ -1,0 +1,9 @@
+<main class="welcome">
+  <h1>yspo</h1>
+  @if (error(); as message) {
+    <p role="alert">{{ message }}</p>
+    <button type="button" (click)="login()">Se connecter à Spotify</button>
+  } @else {
+    <p>Connexion à Spotify…</p>
+  }
+</main>

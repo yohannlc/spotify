@@ -1,25 +1,39 @@
-<div class="primeng-playlist-table">
-    <p-table [value]="playlists">
-        <ng-template pTemplate="body" let-playlist>
-            <tr class="tr-content">
-                <td class="td-image">
-                    <img [src]="playlist.image" alt="Image de la playlist" width="50px" height="50px" />
-                </td>
-                <td class="td-name">
-                    {{ playlist.name }}
-                </td>
-                <td class="td-checkbox">
-                    <div class="checkbox-wrapper-59">
-                        <label class="switch">
-                            <input 
-                            type="checkbox" 
-                            [(ngModel)]="playlist.selected" 
-                            (change)="onPlaylistSelectionChange()">
-                            <span class="slider"></span>
-                        </label>
-                    </div>
-                </td>
-            </tr>            
-        </ng-template>
-    </p-table>
-</div>
+<section class="panel" aria-labelledby="playlists-title">
+  <h2 id="playlists-title">Playlists</h2>
+
+  @if (playlists().length) {
+    <ul>
+      @for (playlist of playlists(); track playlist.id) {
+        <li>
+          <label class="playlist" [title]="playlist.name">
+            <input
+              #toggle
+              type="checkbox"
+              class="visually-hidden"
+              [checked]="playlist.selected"
+              (change)="togglePlaylist(playlist.id, toggle.checked)"
+            />
+            @if (playlist.image) {
+              <img class="cover" [src]="playlist.image" alt="" width="44" height="44" loading="lazy" />
+            } @else {
+              <span class="cover no-image" aria-hidden="true">♪</span>
+            }
+            <span class="name">{{ playlist.name }}</span>
+            <span class="switch" aria-hidden="true"></span>
+          </label>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (isLoading()) {
+    <p class="status">Chargement des playlists…</p>
+  } @else if (hasError()) {
+    <p class="status" role="alert">
+      Impossible de charger les playlists.
+      <button type="button" (click)="loadPlaylists()">Réessayer</button>
+    </p>
+  } @else if (!playlists().length) {
+    <p class="status">Aucune playlist.</p>
+  }
+</section>

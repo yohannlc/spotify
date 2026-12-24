@@ -1,27 +1,39 @@
-# Spotify
+# yspo
 
-This project was generated with [Angular CLI](https://github.com/angular/angular-cli) version 18.2.10.
+Application Angular pour ranger ses titres likés Spotify dans ses playlists : chaque titre est une ligne, chaque playlist sélectionnée une colonne, et une case à cocher ajoute ou retire le titre.
 
-## Development server
+## Développement
 
-Run `ng serve` for a dev server. Navigate to `http://localhost:4200/`. The application will automatically reload if you change any of the source files.
+```bash
+npm install
+npm start        # http://127.0.0.1:8888
+npm test         # tests unitaires (Karma + Chrome)
+npm run build    # build de production dans dist/spotify
+```
 
-## Code scaffolding
+Utiliser `127.0.0.1` et non `localhost` : l'adresse doit correspondre à l'URI de redirection déclarée dans le [tableau de bord Spotify](https://developer.spotify.com/dashboard).
 
-Run `ng generate component component-name` to generate a new component. You can also use `ng generate directive|pipe|service|class|guard|interface|enum|module`.
+| Environnement | URI de redirection |
+| --- | --- |
+| Développement | `http://127.0.0.1:8888/callback` |
+| Production | `https://yspo.vercel.app/callback` |
 
-## Build
+En production, l'hébergeur doit servir `index.html` pour `/callback`.
 
-Run `ng build` to build the project. The build artifacts will be stored in the `dist/` directory.
+## Organisation
 
-## Running unit tests
+| Fichier (`src/app`) | Rôle |
+| --- | --- |
+| `spotify-auth.service.ts` | Connexion (Authorization Code + PKCE), stockage et renouvellement des tokens |
+| `spotify.interceptor.ts` | Ajoute le token aux appels API, gère les erreurs 401 et 429 |
+| `spotify.service.ts` | Appels à l'API Spotify |
+| `spotify.models.ts` | Types de l'API et de l'application |
+| `welcome/` | Écran de connexion |
+| `primeng-playlist/` | Liste et sélection des playlists |
+| `primeng-music/` | Tableau des titres likés |
 
-Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).
+## Limites
 
-## Running end-to-end tests
-
-Run `ng e2e` to execute the end-to-end tests via a platform of your choice. To use this command, you need to first add a package that implements end-to-end testing capabilities.
-
-## Further help
-
-To get more help on the Angular CLI use `ng help` or go check out the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+- Environ 200 playlists chargées au maximum. Les titres likés sont chargés au fil du défilement, sans limite.
+- Le bouton de lecture lance le titre sur l'appareil où Spotify est déjà en cours de lecture (compte Premium requis). Sinon, il ouvre le titre dans Spotify.
+- Seules les playlists appartenant à l'utilisateur sont affichées.

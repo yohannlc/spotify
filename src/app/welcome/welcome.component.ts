@@ -1,34 +1,49 @@
-import { Component, OnInit } from '@angular/core';
-import { SpotifyService } from '../spotify.service';
+import { Component, OnInit, inject } from '@angular/core';
+import { SpotifyAuthService } from '../spotify-auth.service';
 
 @Component({
   selector: 'app-welcome',
   standalone: true,
   templateUrl: './welcome.component.html',
-  styleUrl: './welcome.component.css'
+  styleUrl: './welcome.component.css',
 })
 export class WelcomeComponent implements OnInit {
-
-  constructor(private spotifyService: SpotifyService) {}
+  private readonly auth = inject(SpotifyAuthService);
+  readonly error = this.auth.authError;
 
   async ngOnInit(): Promise<void> {
-    // 1️⃣ Si déjà connecté → ne rien faire
-    const token = this.spotifyService.getAccessToken();
-    if (token) return;
+    await this.handleVisit(new URLSearchParams(window.location.search));
+  }
 
-    // 2️⃣ Si retour Spotify avec ?code=
-    const code = this.spotifyService.getAuthorizationCodeFromUrl();
+  login(): void {
+    void this.auth.startLogin();
+  }
+
+  /**
+   * Redirige vers Spotify à la première visite, ou traite le retour de Spotify.
+   * Après une erreur on ne redirige jamais automatiquement, pour éviter une
+   * boucle de connexion : l'utilisateur relance avec le bouton.
+   */
+  async handleVisit(params: URLSearchParams): Promise<void> {
+    const code = params.get('code');
+    const refused = params.has('error');
+
+    if (code || refused) {
+      // Le code est à usage unique : on nettoie l'URL avant tout rechargement.
+      window.history.replaceState(null, '', '/');
+    }
+
     if (code) {
       try {
-        await this.spotifyService.handleAuthorizationCode(code);
-        // On nettoie l'URL et on redirige proprement
-        window.location.href = window.location.origin; 
-      } catch (err) {
-        console.error("Échec auth:", err);
+        await this.auth.handleAuthorizationCode(code, params.get('state'));
+      } catch (error) {
+        console.error('Échec de la connexion à Spotify', error);
+        this.error.set('La connexion à Spotify a échoué.');
       }
-    } else {
-      // UNIQUEMENT si pas de code ET pas de token
-      await this.spotifyService.startLogin();
-  }
+    } else if (refused) {
+      this.error.set("L'accès à Spotify a été refusé.");
+    } else if (!this.error()) {
+      await this.auth.startLogin();
+    }
   }
 }

@@ -1,115 +1,103 @@
-import { Component, OnInit, Output, EventEmitter  } from '@angular/core';
-import { SpotifyService } from '../spotify.service'; // Assurez-vous que le chemin est correct
-import { TableModule } from 'primeng/table';
-import { CheckboxModule } from 'primeng/checkbox';
-import { FormsModule } from '@angular/forms';
-import {  map, catchError, filter, of } from 'rxjs';
+import { Component, DestroyRef, EventEmitter, OnInit, Output, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { EMPTY, expand, map, switchMap } from 'rxjs';
+import { Playlist, SpotifyPlaylist, pickImage } from '../spotify.models';
+import { SpotifyService } from '../spotify.service';
+
+const STORAGE_KEY = 'selectedPlaylists';
+const MAX_PLAYLISTS = 200;
 
 @Component({
   selector: 'app-primeng-playlist',
   templateUrl: './primeng-playlist.component.html',
   styleUrls: ['./primeng-playlist.component.css'],
   standalone: true,
-  imports: [TableModule, CheckboxModule, FormsModule],
 })
-
 export class PrimengPlaylistComponent implements OnInit {
-  @Output() selectedPlaylistsChange = new EventEmitter<any[]>(); // Émetteur pour les playlists sélectionnées
+  @Output() selectedPlaylistsChange = new EventEmitter<Playlist[]>();
 
-  userId: string = '';
+  readonly playlists = signal<Playlist[]>([]);
+  readonly isLoading = signal(false);
+  readonly hasError = signal(false);
 
-  isLoading: boolean = false;
-  nextUrl: string | null = null;
-  total: number = 0;
-  playlists: any[] = [];
-  maxPlaylists: number = 200;
+  private readonly spotifyService = inject(SpotifyService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  constructor(private spotifyService: SpotifyService) {}
+  /** Sélection mémorisée, y compris les playlists pas encore chargées. */
+  private readonly selectedIds = readStoredIds();
 
   ngOnInit(): void {
     this.loadPlaylists();
-    this.restoreSelectedPlaylists();
-    this.getUserId();
   }
 
-  getUserId() {
-    this.spotifyService.getUserProfile()
+  loadPlaylists(): void {
+    this.playlists.set([]);
+    this.hasError.set(false);
+    this.isLoading.set(true);
+
+    // Le profil est nécessaire en premier : il sert à ne garder que les playlists
+    // de l'utilisateur, les seules qu'il peut modifier.
+    this.spotifyService
+      .getUserProfile()
       .pipe(
-        catchError((err) => {
-          console.error('Erreur lors de la récupération du profil utilisateur', err);
-          return of({ id: '' });
-        }),
-        map(({ id }) => {
-          return id;
-        })
+        switchMap((user) =>
+          this.spotifyService.getUserPlaylists(null).pipe(
+            expand((page) =>
+              page.next && this.playlists().length < MAX_PLAYLISTS
+                ? this.spotifyService.getUserPlaylists(page.next)
+                : EMPTY
+            ),
+            map((page) => this.toOwnPlaylists(page.items, user.id))
+          )
+        ),
+        takeUntilDestroyed(this.destroyRef)
       )
-      .subscribe((id) => {
-        this.userId = id;
+      .subscribe({
+        next: (playlists) => {
+          this.playlists.update((current) => [...current, ...playlists]);
+          if (playlists.some((playlist) => playlist.selected)) this.emitSelection();
+        },
+        error: (error) => {
+          console.error('Erreur lors de la récupération des playlists', error);
+          this.isLoading.set(false);
+          this.hasError.set(true);
+        },
+        complete: () => this.isLoading.set(false),
       });
   }
 
-  loadPlaylists() {
-    if (this.isLoading) {
-      return;
-    }
+  togglePlaylist(id: string, selected: boolean): void {
+    if (selected) this.selectedIds.add(id);
+    else this.selectedIds.delete(id);
 
-    this.isLoading = true;
-
-    this.spotifyService.getUserPlaylists(this.nextUrl)
-      .pipe(
-        catchError((err) => {
-          console.error('Erreur lors de la récupération des playlists', err);
-          return of({ items: [], next: null, total: 0 });
-        }),
-        // map(response => {
-        //   console.log('Response:', response); // Ajoute un console.log de la response
-        //   return response;
-        // }),
-        map(({ items, next, total }) => {
-          const playlists = items
-            ?.filter((item: any) => item) // Conserve uniquement les playlists non nulles
-            ?.filter((item: any) => item.owner.id === this.userId) // Conserve uniquement les playlists de l'utilisateur actuel
-            ?.filter((item: any) => item.images?.length > 0) // Conserve uniquement les playlists avec au moins une image
-            .map((item: any) => ({
-              id: item.id,
-              name: item.name,
-              image: item.images?.[0]?.url || 'default-image-url',
-              selected: false,
-            })) || [];
-          return { playlists, nextUrl: next, total };
-        })
-      )
-      .subscribe(({ playlists, nextUrl, total }) => {
-        this.playlists = [...this.playlists, ...playlists];
-        this.total = total;
-        this.nextUrl = nextUrl;
-
-        this.isLoading = false;
-
-        if (nextUrl && this.playlists.length < this.maxPlaylists) {
-          this.loadPlaylists();
-        }
-      });
+    this.playlists.update((playlists) =>
+      playlists.map((playlist) => (playlist.id === id ? { ...playlist, selected } : playlist))
+    );
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([...this.selectedIds]));
+    this.emitSelection();
   }
-  
-  
 
-  restoreSelectedPlaylists() {
-    const storedPlaylists = localStorage.getItem('selectedPlaylists');
-    if (storedPlaylists) {
-      const selectedIds = JSON.parse(storedPlaylists);
-      this.playlists.forEach(playlist => {
-        playlist.selected = selectedIds.includes(playlist.id);
-      });
-      this.onPlaylistSelectionChange(); // Émettre l'état restauré
-    }
+  private emitSelection(): void {
+    this.selectedPlaylistsChange.emit(this.playlists().filter((playlist) => playlist.selected));
   }
-  
-  onPlaylistSelectionChange() {
-    const selectedPlaylists = this.playlists.filter(playlist => playlist.selected);
-    this.selectedPlaylistsChange.emit(selectedPlaylists);
-    // Sauvegarder les playlists sélectionnées
-    const selectedIds = selectedPlaylists.map(playlist => playlist.id);
-    localStorage.setItem('selectedPlaylists', JSON.stringify(selectedIds));
+
+  private toOwnPlaylists(items: (SpotifyPlaylist | null)[], userId: string): Playlist[] {
+    return items
+      .filter((item): item is SpotifyPlaylist => item?.owner?.id === userId)
+      .map((item) => ({
+        id: item.id,
+        name: item.name,
+        image: pickImage(item.images),
+        selected: this.selectedIds.has(item.id),
+      }));
+  }
+}
+
+function readStoredIds(): Set<string> {
+  try {
+    const ids: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
+    return new Set(Array.isArray(ids) ? ids : []);
+  } catch {
+    return new Set();
   }
 }

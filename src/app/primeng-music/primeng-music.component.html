@@ -1,50 +1,117 @@
-<div class="primeng-music-table">
-    <p-table 
-        [value]="likedTracks()"
-        [scrollable]="true" 
-        scrollHeight="flex"
-        [rows]="100"
-        [virtualScroll]="true" 
-        [virtualScrollItemSize]="60"
-        [virtualScrollOptions]="{ 
-            numToleratedItems: 10,
-            delay: 0,
-            showLoader: true 
-        }"
-        [lazy]="true"
-        (onLazyLoad)="loadLikedTracks()"
-    > <!-- PrimeNG injecte chaque élément de la liste likedTracks dans le ng-template comme valeur de la variable track à l'aide de let-track. -->
-        <ng-template pTemplate="header">
-            <tr>
-                <th></th>
-                <th></th>
-                <th></th>
-                <th></th>
-                <th *ngFor="let playlist of selectedPlaylists; trackBy: trackByPlaylistId">{{ playlist.name }}</th>
-            </tr>
-        </ng-template>
-        <ng-template pTemplate="body" let-track>
-            <tr>
-                <td class="td-albumImage">
-                    <img [src]="track.albumImage" alt="Album Image" width="50px" height="50px" />
-                </td>
-                <td class="td-name">{{ track.name }}</td>
-                <td class="td-artist">{{ track.artist }}</td>
-                <td class="td-audio">
-                    <audio controls [src]="track.previewUrl"></audio>
-                </td>
-                <td *ngFor="let playlist of selectedPlaylists; trackBy: trackByPlaylistId" class="td-playlists">
+<section class="panel" aria-labelledby="tracks-title">
+  <header>
+    <h1 id="tracks-title">Titres likés</h1>
+    <p class="subtitle">
+      @if (likedTracks().length) {
+        {{ likedTracks().length }} {{ likedTracks().length > 1 ? 'titres' : 'titre' }}
+        @if (!selectedPlaylists.length) {
+          · Choisis une playlist pour y ranger tes titres
+        }
+      } @else if (isLoading()) {
+        Chargement…
+      } @else if (!hasError()) {
+        Aucun titre liké.
+      }
+    </p>
+  </header>
 
-                  <label class="checkbox-container">
-                    <input
-                      type="checkbox"
-                      [checked]="isSelected(playlist.id, track.id)"
-                      (change)="onCheckboxChange($event, playlist.id, track.id)"
-                    >
-                    <div class="checkmark"></div>
-                  </label>
-                </td>
-            </tr>
-        </ng-template>
-    </p-table>    
-</div>
+  <div class="table" [style.--playlists]="selectedPlaylists.length">
+    <p-table
+      [value]="likedTracks()"
+      [scrollable]="true"
+      scrollHeight="flex"
+      [virtualScroll]="true"
+      [virtualScrollItemSize]="rowHeight"
+      [virtualScrollOptions]="scrollerOptions"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th class="track-cell" scope="col">Titre</th>
+          @for (playlist of selectedPlaylists; track playlist.id) {
+            <th class="playlist-cell" scope="col" [title]="playlist.name">
+              <span class="playlist-name">{{ playlist.name }}</span>
+              @switch (playlistStatus().get(playlist.id)) {
+                @case ('loading') {
+                  <span class="loading" role="status">Chargement…</span>
+                }
+                @case ('error') {
+                  <button type="button" (click)="loadPlaylistTracks(playlist.id)">Réessayer</button>
+                }
+              }
+            </th>
+          }
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-track>
+        <tr [style.height.px]="rowHeight">
+          @if (track) {
+            <td class="track-cell">
+              <div class="track">
+                <a
+                  class="cover"
+                  [attr.href]="track.songUrl || null"
+                  target="_blank"
+                  rel="noopener"
+                  title="Lire sur Spotify"
+                  (click)="play($event, track)"
+                  [attr.aria-label]="'Lire ' + track.name + ' sur Spotify'"
+                >
+                  @if (track.albumImage) {
+                    <img [src]="track.albumImage" alt="" width="48" height="48" />
+                  }
+                  @if (track.songUrl) {
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+                  }
+                </a>
+                <div class="infos">
+                  <div class="name" [title]="track.name">{{ track.name }}</div>
+                  <div class="artist" [title]="track.artist">{{ track.artist }}</div>
+                </div>
+              </div>
+            </td>
+            @for (playlist of selectedPlaylists; track playlist.id) {
+              <td class="playlist-cell">
+                <label class="checkbox">
+                  <input
+                    #checkbox
+                    type="checkbox"
+                    class="visually-hidden"
+                    [attr.aria-label]="track.name + ' dans ' + playlist.name"
+                    [checked]="isSelected(playlist.id, track.id)"
+                    [disabled]="isDisabled(playlist.id, track.id)"
+                    (change)="toggleTrack(playlist.id, track.id, checkbox.checked)"
+                  />
+                  <span class="checkmark"></span>
+                </label>
+              </td>
+            }
+          } @else {
+            <!-- Page pas encore chargée -->
+            <td class="track-cell" [attr.colspan]="selectedPlaylists.length + 1">
+              <div class="track" aria-hidden="true">
+                <span class="cover"></span>
+                <span class="placeholder"></span>
+              </div>
+            </td>
+          }
+        </tr>
+      </ng-template>
+    </p-table>
+  </div>
+
+  @if (hasError()) {
+    <p class="banner" role="alert">
+      Impossible de charger les titres likés.
+      <button type="button" (click)="loadVisibleTracks()">Réessayer</button>
+    </p>
+  } @else if (updateError()) {
+    <p class="banner" role="alert">
+      {{ updateError() }}
+      <button type="button" (click)="updateError.set(null)">Fermer</button>
+    </p>
+  } @else if (playing()) {
+    <p class="banner" role="status">
+      <span>« {{ playing()!.track }} » en lecture sur <strong>{{ playing()!.device }}</strong></span>
+    </p>
+  }
+</section>
