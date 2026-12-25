@@ -15,7 +15,7 @@
     </p>
   </header>
 
-  <div class="table" [style.--playlists]="selectedPlaylists.length">
+  <div class="table" [class.with-playlists]="selectedPlaylists.length" [style.--playlists]="selectedPlaylists.length">
     <p-table
       [value]="likedTracks()"
       [scrollable]="true"
@@ -28,17 +28,32 @@
         <tr>
           <th class="track-cell" scope="col">Titre</th>
           @for (playlist of selectedPlaylists; track playlist.id) {
-            <th class="playlist-cell" scope="col" [title]="playlist.name">
-              <span class="playlist-name">{{ playlist.name }}</span>
-              @switch (playlistStatus().get(playlist.id)) {
-                @case ('loading') {
-                  <span class="loading" role="status">Chargement…</span>
+            <th class="playlist-cell" scope="col" (mouseenter)="showTooltip($event, playlist)" (mouseleave)="tooltipVisible.set(false)">
+              <span class="visually-hidden">{{ playlist.name }}</span>
+                @if (playlistStatus().get(playlist.id) === 'error') {
+                  <button
+                    type="button"
+                    class="playlist-image"
+                    title="Chargement échoué : réessayer"
+                    [attr.aria-label]="'Recharger la playlist ' + playlist.name"
+                    (click)="loadPlaylistTracks(playlist.id)"
+                  >
+                    ↻
+                  </button>
+                } @else {
+                  <span class="playlist-image" [class.loading]="playlistStatus().get(playlist.id) === 'loading'">
+                    @if (playlist.image) {
+                      <img [src]="playlist.image" alt="" width="32" height="32" />
+                    } @else {
+                      <span aria-hidden="true">{{ playlist.name.charAt(0).toUpperCase() }}</span>
+                    }
+                  </span>
                 }
-                @case ('error') {
-                  <button type="button" (click)="loadPlaylistTracks(playlist.id)">Réessayer</button>
-                }
-              }
             </th>
+          }
+          @if (selectedPlaylists.length) {
+            <!-- Absorbe la largeur restante -->
+            <td class="end-cell"></td>
           }
         </tr>
       </ng-template>
@@ -71,7 +86,7 @@
             </td>
             @for (playlist of selectedPlaylists; track playlist.id) {
               <td class="playlist-cell">
-                <label class="checkbox">
+                <label class="checkbox" [title]="playlist.name">
                   <input
                     #checkbox
                     type="checkbox"
@@ -85,9 +100,12 @@
                 </label>
               </td>
             }
+            @if (selectedPlaylists.length) {
+              <td></td>
+            }
           } @else {
             <!-- Page pas encore chargée -->
-            <td class="track-cell" [attr.colspan]="selectedPlaylists.length + 1">
+            <td class="track-cell" [attr.colspan]="selectedPlaylists.length + 2">
               <div class="track" aria-hidden="true">
                 <span class="cover"></span>
                 <span class="placeholder"></span>
@@ -97,6 +115,17 @@
         </tr>
       </ng-template>
     </p-table>
+  </div>
+
+  <!-- Hors du tableau, qui couperait ce qui dépasse au-dessus de lui -->
+  <div
+    class="tooltip"
+    aria-hidden="true"
+    [class.visible]="tooltipVisible()"
+    [style.--x.px]="tooltip().x"
+    [style.bottom.px]="tooltip().bottom"
+  >
+    {{ tooltip().name }}
   </div>
 
   @if (hasError()) {

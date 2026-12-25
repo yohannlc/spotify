@@ -12,8 +12,16 @@
 
   --radius: 8px;
   --space: 1rem;
+  /* Déroulement de la liste des playlists, sur mobile */
+  --deploy: 0.35s ease-in-out;
 
   color-scheme: dark;
+}
+
+@media (max-width: 800px) {
+  :root {
+    --space: 0.5rem;
+  }
 }
 
 *,

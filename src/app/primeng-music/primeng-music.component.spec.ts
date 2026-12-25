@@ -4,7 +4,7 @@ import { Playlist, SpotifyPage, SpotifyPlaylistItem, SpotifySavedTrack } from '.
 import { SpotifyService } from '../spotify.service';
 import { PrimengMusicComponent } from './primeng-music.component';
 
-const playlist: Playlist = { id: 'p', name: 'P', image: '', selected: true };
+const playlist: Playlist = { id: 'p', name: 'P', image: '' };
 const TOTAL = 1000;
 const liked = (page: number, total = TOTAL): SpotifyPage<SpotifySavedTrack> => ({
   items: Array.from({ length: Math.min(50, total - page * 50) }, (_, i) => ({

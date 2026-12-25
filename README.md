@@ -1,6 +1,6 @@
 # yspo
 
-Application Angular pour ranger ses titres likés Spotify dans ses playlists : chaque titre est une ligne, chaque playlist sélectionnée une colonne, et une case à cocher ajoute ou retire le titre.
+Application Angular pour ranger ses titres likés Spotify dans ses playlists : chaque titre est une ligne, chaque playlist active une colonne, et une case à cocher ajoute ou retire le titre.
 
 ## Développement
 
@@ -29,11 +29,13 @@ En production, l'hébergeur doit servir `index.html` pour `/callback`.
 | `spotify.service.ts` | Appels à l'API Spotify |
 | `spotify.models.ts` | Types de l'API et de l'application |
 | `welcome/` | Écran de connexion |
-| `primeng-playlist/` | Liste et sélection des playlists |
+| `primeng-playlist/` | Recherche, sélection, ordre et groupes de playlists |
 | `primeng-music/` | Tableau des titres likés |
 
 ## Limites
 
+- Les colonnes du tableau suivent l'ordre de la liste des playlists.
+- La sélection, l'ordre et les groupes sont enregistrés dans le navigateur, pas dans Spotify.
 - Environ 200 playlists chargées au maximum. Les titres likés sont chargés au fil du défilement, sans limite.
 - Le bouton de lecture lance le titre sur l'appareil où Spotify est déjà en cours de lecture (compte Premium requis). Sinon, il ouvre le titre dans Spotify.
 - Seules les playlists appartenant à l'utilisateur sont affichées.

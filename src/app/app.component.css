@@ -21,7 +21,16 @@ app-primeng-music {
   .content {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
-    gap: 0.5rem;
-    padding: 0.5rem;
+    overflow: hidden;
+  }
+
+  app-primeng-music {
+    transition: transform var(--deploy), visibility var(--deploy);
+  }
+
+  /* La liste des playlists se déroule et pousse les titres sous l'écran */
+  .pushed {
+    transform: translateY(calc(100% + var(--space)));
+    visibility: hidden;
   }
 }

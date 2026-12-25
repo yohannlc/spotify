@@ -1,7 +1,7 @@
 @if (isAuthenticated()) {
   <main class="content">
-    <app-primeng-playlist (selectedPlaylistsChange)="selectedPlaylists = $event"></app-primeng-playlist>
-    <app-primeng-music [selectedPlaylists]="selectedPlaylists"></app-primeng-music>
+    <app-primeng-playlist #playlists (selectedPlaylistsChange)="selectedPlaylists = $event"></app-primeng-playlist>
+    <app-primeng-music [class.pushed]="playlists.isOpen()" [selectedPlaylists]="selectedPlaylists"></app-primeng-music>
   </main>
 } @else {
   <app-welcome></app-welcome>

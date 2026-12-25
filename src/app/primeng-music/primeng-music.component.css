@@ -1,7 +1,8 @@
 .panel {
   --gutter: 1.25rem;
-  --track-width: 18rem;
-  --playlist-width: 8rem;
+  --track-min: 18rem;
+  --playlist-min: 3.25rem;
+  --end-width: 1rem;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -21,7 +22,22 @@ h1 {
   font-size: 0.9rem;
 }
 
+/*
+ * Le titre prend au plus 36 % de la largeur (100cqw = largeur du tableau) et se réduit
+ * pour laisser de la place aux playlists, qui se partagent le reste.
+ */
 .table {
+  --track-width: clamp(
+    var(--track-min),
+    100cqw - var(--playlists) * var(--playlist-min) - var(--end-width),
+    36cqw
+  );
+  --playlist-width: clamp(
+    var(--playlist-min),
+    (100cqw - var(--track-width) - var(--end-width)) / max(var(--playlists), 1),
+    6.5rem
+  );
+  container-type: inline-size;
   flex: 1;
   min-height: 0;
 }
@@ -29,7 +45,7 @@ h1 {
 /* Au-delà de cette largeur minimale, le tableau défile horizontalement */
 .table ::ng-deep table {
   width: 100%;
-  min-width: calc(var(--track-width) + var(--playlists) * var(--playlist-width));
+  min-width: calc(var(--track-width) + var(--playlists) * var(--playlist-width) + var(--end-width));
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
@@ -37,15 +53,30 @@ h1 {
 
 .table ::ng-deep thead {
   z-index: 2;
+  background-color: var(--surface);
 }
 
 th {
   height: 3rem;
-  border-bottom: 1px solid var(--border);
-  background-color: var(--surface);
+  padding: 0;
   color: var(--text-muted);
   font-size: 0.8rem;
   font-weight: 600;
+}
+
+th,
+.end-cell {
+  border-bottom: 1px solid var(--border);
+}
+
+.with-playlists .track-cell {
+  width: var(--track-width);
+}
+
+.with-playlists th {
+  height: 3.5rem;
+  padding-bottom: 0.6rem;
+  vertical-align: bottom;
 }
 
 td {
@@ -53,7 +84,7 @@ td {
   background-color: var(--surface);
 }
 
-tr:hover td {
+tr:hover td:not(.end-cell) {
   background-color: var(--surface-hover);
 }
 
@@ -63,26 +94,76 @@ tr:hover td {
   left: 0;
   z-index: 1;
   padding: 0 0.75rem 0 var(--gutter);
+  background-color: var(--surface);
   text-align: left;
 }
 
 .playlist-cell {
   width: var(--playlist-width);
-  padding: 0 0.25rem;
   text-align: center;
 }
 
-.playlist-name,
+/* Nom de la playlist, au-dessus de sa pochette */
+.tooltip {
+  position: absolute;
+  left: clamp(7.5rem, var(--x), 100% - 7.5rem);
+  z-index: 3;
+  width: max-content;
+  max-width: 14rem;
+  padding: 0.35rem 0.75rem;
+  transform: translateX(-50%);
+  border: 1px solid #4a4a4a;
+  border-radius: var(--radius);
+  background-color: var(--background);
+  font-size: 0.85rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.tooltip.visible {
+  opacity: 1;
+}
+
+.playlist-image {
+  display: grid;
+  margin: 0 auto;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  font-size: 1.1rem;
+}
+
+span.playlist-image {
+  background-color: var(--border);
+  color: var(--primary-color);
+}
+
+.playlist-image img {
+  object-fit: cover;
+}
+
+.loading {
+  animation: pulse 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+  to {
+    opacity: 0.25;
+  }
+}
+
 .name,
 .artist {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.loading {
-  font-weight: 400;
 }
 
 .track {
@@ -221,8 +302,8 @@ tr:hover .cover svg,
 @media (max-width: 800px) {
   .panel {
     --gutter: 0.75rem;
-    --track-width: 13rem;
-    --playlist-width: 5rem;
+    --track-min: 11.5rem;
+    --playlist-min: 2.75rem;
   }
 
   header {

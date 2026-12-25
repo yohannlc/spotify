@@ -1,39 +1,326 @@
-<section class="panel" aria-labelledby="playlists-title">
-  <h2 id="playlists-title">Playlists</h2>
+<section class="panel" [class.open]="isOpen()" (keydown.escape)="isOpen.set(false)" aria-labelledby="playlists-title">
+  <div class="heading">
+    <h2 id="playlists-title">Playlists</h2>
+    @if (active().length) {
+      <button type="button" class="plain clear" (click)="clearSelection()">
+        Tout retirer ({{ active().length }})
+      </button>
+    }
+    <button
+      type="button"
+      class="open-button"
+      aria-label="Liste des playlists"
+      [title]="isOpen() ? 'Replier' : 'Déployer'"
+      [attr.aria-expanded]="isOpen()"
+      (click)="isOpen.set(!isOpen())"
+    >
+      <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true">
+        <path
+          d="m3 5.5 5 5 5-5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </button>
+  </div>
 
-  @if (playlists().length) {
-    <ul>
-      @for (playlist of playlists(); track playlist.id) {
-        <li>
-          <label class="playlist" [title]="playlist.name">
-            <input
-              #toggle
-              type="checkbox"
-              class="visually-hidden"
-              [checked]="playlist.selected"
-              (change)="togglePlaylist(playlist.id, toggle.checked)"
-            />
-            @if (playlist.image) {
-              <img class="cover" [src]="playlist.image" alt="" width="44" height="44" loading="lazy" />
-            } @else {
-              <span class="cover no-image" aria-hidden="true">♪</span>
-            }
-            <span class="name">{{ playlist.name }}</span>
-            <span class="switch" aria-hidden="true"></span>
-          </label>
-        </li>
+  @if (groups().length) {
+    <!-- Mobile, liste fermée : accès direct aux groupes -->
+    <div class="chips" role="group" aria-label="Groupes de playlists">
+      @for (group of groups(); track group.name) {
+        <button
+          type="button"
+          class="plain chip"
+          [class.selected]="isActiveGroup(group)"
+          [attr.aria-pressed]="isActiveGroup(group)"
+          (click)="toggleGroup(group)"
+        >
+          {{ group.name }}
+        </button>
       }
-    </ul>
+    </div>
   }
 
-  @if (isLoading()) {
-    <p class="status">Chargement des playlists…</p>
-  } @else if (hasError()) {
-    <p class="status" role="alert">
-      Impossible de charger les playlists.
-      <button type="button" (click)="loadPlaylists()">Réessayer</button>
-    </p>
-  } @else if (!playlists().length) {
-    <p class="status">Aucune playlist.</p>
-  }
+  <div class="body" [@.disabled]="isStill() || reducedMotion">
+    <div class="tools">
+      <input
+        #searchInput
+        type="search"
+        class="search"
+        placeholder="Rechercher une playlist"
+        aria-label="Rechercher une playlist"
+        [value]="search()"
+        (input)="setSearch(searchInput.value)"
+      />
+      <button
+        type="button"
+        class="plain new-group"
+        title="Créer un groupe"
+        aria-label="Créer un groupe"
+        [attr.aria-expanded]="isNamingGroup()"
+        (click)="toggleNamingGroup()"
+      >
+        <svg width="10" height="10" aria-hidden="true">
+          <path d="M5 0v10M0 5h10" stroke="currentColor" stroke-width="1.5" />
+        </svg>
+      </button>
+    </div>
+    @if (isNamingGroup()) {
+      <form @row (submit)="$event.preventDefault(); saveGroup(groupName.value)">
+        <input
+          #groupName
+          type="text"
+          maxlength="30"
+          placeholder="Nom du groupe"
+          aria-label="Nom du groupe"
+          (input)="isNameTaken.set(false)"
+          (keydown.escape)="$event.stopPropagation(); toggleNamingGroup()"
+        />
+        <button type="submit">Créer</button>
+      </form>
+      @if (isNameTaken()) {
+        <p class="hint" role="alert" @row>Ce groupe existe déjà.</p>
+      }
+    }
+
+    <!-- Contenu d'une ligne ; la poignée reste à côté, car le CDK la relie à la ligne où elle est écrite -->
+    <ng-template #toggleRow let-playlist>
+      <label class="playlist" [title]="playlist.name">
+        <input
+          #toggle
+          type="checkbox"
+          class="visually-hidden"
+          [checked]="isActive(playlist.id)"
+          (change)="togglePlaylist(playlist.id, toggle.checked)"
+        />
+        @if (playlist.image) {
+          <img class="cover" [src]="playlist.image" alt="" width="36" height="36" loading="lazy" />
+        } @else {
+          <span class="cover no-image" aria-hidden="true">♪</span>
+        }
+        <span class="name">{{ playlist.name }}</span>
+        <span class="switch" aria-hidden="true"></span>
+      </label>
+    </ng-template>
+
+    <div class="lists" cdkScrollable>
+      @if (playlists().length) {
+        <div
+          #list
+          class="list"
+          id="playlists"
+          cdkDropList
+          cdkDropListData=""
+          [cdkDropListConnectedTo]="dropListIds()"
+          [cdkDropListEnterPredicate]="isOutsideGroups"
+          (cdkDropListDropped)="drop($event)"
+        >
+          @for (entry of visibleEntries(); track entry.key) {
+            @if (entry.group; as group) {
+              <!-- Les espaces permettent de déposer une playlist juste avant ou juste après le groupe -->
+              <div class="gap" cdkDrag cdkDragData="" cdkDragDisabled></div>
+              <div
+                class="block"
+                @row
+                cdkDrag
+                cdkDragLockAxis="y"
+                [cdkDragData]="entry.key"
+                [cdkDragDisabled]="!!search() || isLoading()"
+              >
+                <!-- Pendant le glissement, le groupe est réduit à son titre -->
+                <div *cdkDragPlaceholder class="group moved-group">{{ group.name }}</div>
+                <div *cdkDragPreview class="group moved-group" [style.width.px]="list.clientWidth">
+                  ⠿ {{ group.name }} ({{ entry.playlists.length }})
+                </div>
+
+                <div
+                  class="group"
+                  role="group"
+                  [attr.aria-label]="'Groupe ' + group.name"
+                  [class.shown]="isActiveGroup(group)"
+                  [id]="entry.key"
+                  cdkDropList
+                  [cdkDropListData]="group.name"
+                  [cdkDropListConnectedTo]="dropListIds()"
+                  [cdkDropListEnterPredicate]="acceptsPlaylists"
+                  (cdkDropListDropped)="drop($event)"
+                >
+                  <div class="list-title">
+                    @if (!search()) {
+                      <button
+                        type="button"
+                        class="plain handle"
+                        cdkDragHandle
+                        title="Glisser pour déplacer"
+                        [attr.aria-label]="'Déplacer le groupe ' + group.name + ' (flèches haut et bas)'"
+                        (keydown.arrowUp)="moveWithKeyboard($event, '', entry.key, -1)"
+                        (keydown.arrowDown)="moveWithKeyboard($event, '', entry.key, 1)"
+                      >
+                        ⠿
+                      </button>
+                    }
+                    @if (group.name === renamedGroup()) {
+                      <form (submit)="$event.preventDefault(); renameGroup(newName.value)">
+                        <input
+                          #newName
+                          type="text"
+                          maxlength="30"
+                          aria-label="Nouveau nom du groupe"
+                          [value]="group.name"
+                          (input)="isNameTaken.set(false)"
+                          (blur)="leaveRenaming(newName.value)"
+                          (keydown.escape)="$event.stopPropagation(); cancelRenaming()"
+                        />
+                      </form>
+                      <button
+                        type="button"
+                        class="plain"
+                        tabindex="-1"
+                        title="Annuler (Échap)"
+                        aria-label="Annuler"
+                        (mousedown)="$event.preventDefault()"
+                        (click)="cancelRenaming()"
+                      >
+                        ✕
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        class="plain section-name"
+                        [attr.aria-expanded]="!group.collapsed || !!search()"
+                        (click)="toggleCollapsed(group.name)"
+                      >
+                        <span class="chevron" aria-hidden="true">›</span>
+                        <span class="name">{{ group.name }}</span> ({{ entry.playlists.length }})
+                      </button>
+                      <button
+                        type="button"
+                        class="plain"
+                        title="Renommer le groupe"
+                        [attr.aria-label]="'Renommer le groupe ' + group.name"
+                        (click)="startRenaming(group.name)"
+                      >
+                        <svg class="icon" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
+                          <path
+                            d="M11 2.5 13.5 5 5.5 13 2.5 13.5 3 10.5Z"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.4"
+                            stroke-linejoin="round"
+                          />
+                        </svg>
+                      </button>
+                    }
+                    <!-- Masqué pendant le renommage : un clic pour annuler ne doit pas supprimer le groupe -->
+                    <button
+                      type="button"
+                      class="plain"
+                      [class.hidden]="group.name === renamedGroup()"
+                      title="Supprimer le groupe (les playlists sont conservées)"
+                      [attr.aria-label]="'Supprimer le groupe ' + group.name"
+                      (click)="deleteGroup(group.name)"
+                    >
+                      ✕
+                    </button>
+                    @if (group.ids.length) {
+                      <label class="group-switch" title="Activer ou désactiver tout le groupe">
+                        <input
+                          type="checkbox"
+                          class="visually-hidden"
+                          [attr.aria-label]="'Activer tout le groupe ' + group.name"
+                          [checked]="isActiveGroup(group)"
+                          [indeterminate]="isPartlyActiveGroup(group)"
+                          (change)="toggleGroup(group)"
+                        />
+                        <span class="switch" aria-hidden="true"></span>
+                      </label>
+                    }
+                  </div>
+                  @if (group.name === renamedGroup() && isNameTaken()) {
+                    <p class="hint" role="alert" @row>Ce groupe existe déjà.</p>
+                  }
+                  @if (!group.collapsed || search()) {
+                    @for (playlist of entry.playlists; track playlist.id) {
+                      <div
+                        class="item"
+                        @row
+                        cdkDrag
+                        [cdkDragConstrainPosition]="followEdge"
+                        [cdkDragData]="playlist.id"
+                        [cdkDragDisabled]="!!search() || isLoading()"
+                        (cdkDragReleased)="stopFollowing()"
+                      >
+                        @if (!search()) {
+                          <button
+                            type="button"
+                            class="plain handle"
+                            cdkDragHandle
+                            title="Glisser pour déplacer"
+                            [attr.aria-label]="'Déplacer ' + playlist.name + ' (flèches haut et bas)'"
+                            (keydown.arrowUp)="moveWithKeyboard($event, group.name, playlist.id, -1)"
+                            (keydown.arrowDown)="moveWithKeyboard($event, group.name, playlist.id, 1)"
+                          >
+                            ⠿
+                          </button>
+                        }
+                        <ng-container [ngTemplateOutlet]="toggleRow" [ngTemplateOutletContext]="{ $implicit: playlist }" />
+                      </div>
+                    } @empty {
+                      <p class="hint" @row>Glisse des playlists ici.</p>
+                    }
+                  }
+                  <!-- Permet de déposer une playlist en dernier en arrivant par le bas -->
+                  <div class="gap" cdkDrag cdkDragData="" cdkDragDisabled></div>
+                </div>
+              </div>
+              <div class="gap" cdkDrag cdkDragData="" cdkDragDisabled></div>
+            } @else {
+              @for (playlist of entry.playlists; track playlist.id) {
+                <div
+                  class="item"
+                  @row
+                  cdkDrag
+                  [cdkDragConstrainPosition]="followEdge"
+                  [cdkDragData]="playlist.id"
+                  [cdkDragDisabled]="!!search() || isLoading()"
+                  (cdkDragReleased)="stopFollowing()"
+                >
+                  @if (!search()) {
+                    <button
+                      type="button"
+                      class="plain handle"
+                      cdkDragHandle
+                      title="Glisser pour déplacer"
+                      [attr.aria-label]="'Déplacer ' + playlist.name + ' (flèches haut et bas)'"
+                      (keydown.arrowUp)="moveWithKeyboard($event, '', playlist.id, -1)"
+                      (keydown.arrowDown)="moveWithKeyboard($event, '', playlist.id, 1)"
+                    >
+                      ⠿
+                    </button>
+                  }
+                  <ng-container [ngTemplateOutlet]="toggleRow" [ngTemplateOutletContext]="{ $implicit: playlist }" />
+                </div>
+              }
+            }
+          }
+        </div>
+      }
+
+      @if (isLoading()) {
+        <p class="status">Chargement des playlists…</p>
+      } @else if (hasError()) {
+        <p class="status" role="alert">
+          Impossible de charger les playlists.
+          <button type="button" (click)="loadPlaylists()">Réessayer</button>
+        </p>
+      } @else if (!playlists().length) {
+        <p class="status">Aucune playlist.</p>
+      } @else if (!visibleEntries().length) {
+        <p class="status">Aucune playlist ne correspond à « {{ search() }} ».</p>
+      }
+    </div>
+  </div>
 </section>

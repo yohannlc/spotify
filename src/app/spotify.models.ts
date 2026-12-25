@@ -52,7 +52,13 @@ export interface Playlist {
   id: string;
   name: string;
   image: string;
-  selected: boolean;
+}
+
+/** Ensemble de playlists à afficher d'un clic, dans l'ordre des colonnes. */
+export interface PlaylistGroup {
+  name: string;
+  ids: string[];
+  collapsed?: boolean;
 }
 
 /** Titre liké tel qu'affiché dans l'application. */

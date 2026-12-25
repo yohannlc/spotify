@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { NEVER } from 'rxjs';
 import { AppComponent } from './app.component';
 import { SpotifyAuthService } from './spotify-auth.service';
@@ -11,6 +12,7 @@ describe('AppComponent', () => {
     TestBed.configureTestingModule({
       imports: [AppComponent],
       providers: [
+        provideNoopAnimations(),
         {
           provide: SpotifyAuthService,
           useValue: { isAuthenticated, authError: signal('Session expirée') },

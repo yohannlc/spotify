@@ -1,4 +1,14 @@
-import { Component, DestroyRef, Input, OnInit, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  Input,
+  OnInit,
+  afterNextRender,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ScrollerOptions } from 'primeng/api';
 import { TableModule } from 'primeng/table';
@@ -12,6 +22,9 @@ const SCROLL_LOAD_INTERVAL_MS = 150;
 /** Durée d'affichage du message « Lecture sur… ». */
 const PLAYING_MESSAGE_MS = 4000;
 
+/** Durée du glissement des colonnes vers leur nouvelle place. */
+const COLUMN_MOVE_MS = 300;
+
 type LoadStatus = 'loading' | 'loaded' | 'error';
 
 @Component({
@@ -24,8 +37,14 @@ type LoadStatus = 'loading' | 'loaded' | 'error';
 export class PrimengMusicComponent implements OnInit {
   private playlists: Playlist[] = [];
 
+  /** Nom de la playlist survolée ; il reste en place pendant le fondu de sortie. */
+  readonly tooltip = signal({ name: '', x: 0, bottom: 0 });
+  readonly tooltipVisible = signal(false);
+
   @Input()
   set selectedPlaylists(playlists: Playlist[]) {
+    this.tooltipVisible.set(false);
+    this.animateColumns(this.playlists, playlists);
     this.playlists = playlists;
     playlists
       .filter((playlist) => !this.playlistStatus().has(playlist.id))
@@ -74,6 +93,8 @@ export class PrimengMusicComponent implements OnInit {
 
   private readonly spotifyService = inject(SpotifyService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   ngOnInit(): void {
     this.scrolled
@@ -84,6 +105,46 @@ export class PrimengMusicComponent implements OnInit {
       });
     this.loadVisibleTracks();
     this.listenToPlayRequests();
+  }
+
+  // --- COLONNES ---
+
+  /**
+   * Fait glisser les colonnes de leur ancienne place à la nouvelle. Seul le contenu des
+   * cellules bouge : leur fond opaque masquerait les colonnes croisées.
+   */
+  private animateColumns(before: Playlist[], after: Playlist[]): void {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const oldCenters = new Map(
+      this.columnContents('thead tr').map((content, i) => [before[i]?.id, centerOf(content)])
+    );
+    if (!oldCenters.size) return;
+
+    afterNextRender(
+      () => {
+        const headers = this.element.querySelectorAll('th.playlist-cell');
+        const shifts = after.map(({ id }, i) => {
+          const oldCenter = oldCenters.get(id);
+          return oldCenter === undefined || !headers[i] ? 0 : oldCenter - centerOf(headers[i]);
+        });
+        this.element.querySelectorAll('tr').forEach((row) =>
+          this.columnContents(row).forEach((content, i) => {
+            if (Math.abs(shifts[i]) < 1) return;
+            content.animate([{ transform: `translateX(${shifts[i]}px)` }, { transform: 'none' }], {
+              duration: COLUMN_MOVE_MS,
+              easing: 'ease-in-out',
+            });
+          })
+        );
+      },
+      { injector: this.injector }
+    );
+  }
+
+  /** Pochette ou case de chaque colonne d'une ligne, dans l'ordre. */
+  private columnContents(row: Element | string): Element[] {
+    const element = typeof row === 'string' ? this.element.querySelector(row) : row;
+    return element ? Array.from(element.querySelectorAll('.playlist-image, .checkbox')) : [];
   }
 
   // --- LECTURE ---
@@ -169,6 +230,18 @@ export class PrimengMusicComponent implements OnInit {
 
   // --- CONTENU DES PLAYLISTS ---
 
+  showTooltip(event: MouseEvent, playlist: Playlist): void {
+    const column = event.currentTarget as HTMLElement;
+    const image = column.querySelector('.playlist-image')!.getBoundingClientRect();
+    const panel = column.closest('.panel')!.getBoundingClientRect();
+    this.tooltip.set({
+      name: playlist.name,
+      x: image.left + image.width / 2 - panel.left,
+      bottom: panel.bottom - image.top + 8,
+    });
+    this.tooltipVisible.set(true);
+  }
+
   loadPlaylistTracks(playlistId: string): void {
     this.setPlaylistStatus(playlistId, 'loading');
 
@@ -237,6 +310,11 @@ export class PrimengMusicComponent implements OnInit {
   private setPlaylistStatus(playlistId: string, status: LoadStatus): void {
     this.playlistStatus.update((current) => new Map(current).set(playlistId, status));
   }
+}
+
+function centerOf(element: Element): number {
+  const { left, width } = element.getBoundingClientRect();
+  return left + width / 2;
 }
 
 function toKey(playlistId: string, trackId: string): string {
